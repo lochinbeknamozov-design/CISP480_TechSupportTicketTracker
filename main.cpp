@@ -62,17 +62,37 @@ void createTicket(vector<Ticket>& tickets)
         return;
     }
 
-    const string prompts[3] = {"Customer ID: ", "Customer name: ", "Description: "};
-    string answers[3];
-    for (int index = 0; index < 3; ++index)
+    int customerId;
+    if (!readNumber("Customer ID: ", 1, MAX_CUSTOMER_ID, customerId))
+    {
+        return;
+    }
+
+    const string prompts[2] = {"Customer name: ", "Description: "};
+    string answers[2];
+    for (int index = 0; index < 2; ++index)
     {
         while (answers[index].empty())
         {
             cout << prompts[index];
-            if (!getline(cin, answers[index]))
+            string answer;
+            if (!getline(cin, answer))
             {
                 return;
             }
+
+            // Keep the text between the first and last non-space characters.
+            int first = 0;
+            int last = static_cast<int>(answer.size());
+            while (first < last && isspace(static_cast<unsigned char>(answer[first])))
+            {
+                ++first;
+            }
+            while (last > first && isspace(static_cast<unsigned char>(answer[last - 1])))
+            {
+                --last;
+            }
+            answers[index] = answer.substr(first, last - first);
             if (answers[index].empty())
             {
                 cout << "This field is required.\n";
@@ -92,11 +112,11 @@ void createTicket(vector<Ticket>& tickets)
     }
 
     const int number = tickets.empty() ? 1 : tickets.back().getNumber() + 1;
-    const Customer customer(answers[0], answers[1]);
+    const Customer customer(customerId, answers[0]);
     vector<Ticket> updatedTickets = tickets;
     updatedTickets.push_back(Ticket(number, customer,
                                     static_cast<ProblemType>(problemType),
-                                    answers[2]));
+                                    answers[1]));
     if (saveTickets(FILE_NAME, updatedTickets))
     {
         tickets = updatedTickets;

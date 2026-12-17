@@ -20,6 +20,7 @@ enum class Status
 };
 
 const int MAX_TICKET_NUMBER = 999999;
+const int MAX_CUSTOMER_ID = 999999;
 
 const std::string PROBLEM_NAMES[5] = {
     "Hardware", "Software", "Network", "Account Access", "Other"
@@ -30,13 +31,13 @@ class Customer
 {
 public:
     Customer();
-    Customer(const std::string& customerId, const std::string& customerName);
+    Customer(int customerId, const std::string& customerName);
 
-    const std::string& getId() const;
+    int getId() const;
     const std::string& getName() const;
 
 private:
-    std::string id;
+    int id;
     std::string name;
 };
 

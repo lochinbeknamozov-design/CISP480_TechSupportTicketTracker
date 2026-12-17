@@ -93,20 +93,54 @@ bool loadTickets(const string& fileName, vector<Ticket>& tickets, string& error)
             ++position;
         }
 
+        // The customer ID is saved in quotes but must be a whole number from 1 up.
+        int customerId = 0;
+        bool idValid = !fields[0].empty();
+        for (int index = 0; index < static_cast<int>(fields[0].size()); ++index)
+        {
+            if (!isdigit(static_cast<unsigned char>(fields[0][index])))
+            {
+                idValid = false;
+            }
+            else if (customerId <= MAX_CUSTOMER_ID)
+            {
+                customerId = customerId * 10 + (fields[0][index] - '0');
+            }
+        }
+        idValid = idValid && customerId >= 1 && customerId <= MAX_CUSTOMER_ID;
+
+        // The name and description need at least one character that is not a space.
+        bool blankField = false;
+        for (int field = 1; field < 3; ++field)
+        {
+            bool hasText = false;
+            for (int index = 0; index < static_cast<int>(fields[field].size()); ++index)
+            {
+                if (!isspace(static_cast<unsigned char>(fields[field][index])))
+                {
+                    hasText = true;
+                }
+            }
+            if (!hasText)
+            {
+                blankField = true;
+            }
+        }
+
         const int number = numbers[0];
         const int problemType = numbers[1];
         const int status = numbers[2];
         if (!valid || position != length || number <= lastNumber
             || problemType < 1 || problemType > static_cast<int>(ProblemType::Other)
             || status < 1 || status > static_cast<int>(Status::Resolved)
-            || fields[0].empty() || fields[1].empty() || fields[2].empty())
+            || !idValid || blankField)
         {
             error = "Invalid ticket on line " + to_string(lineNumber)
                   + " of tickets.txt.";
             return false;
         }
 
-        const Customer customer(fields[0], fields[1]);
+        const Customer customer(customerId, fields[1]);
         Ticket ticket(number, customer, static_cast<ProblemType>(problemType),
                       fields[2]);
         ticket.setStatus(static_cast<Status>(status));
@@ -136,7 +170,7 @@ bool saveTickets(const string& fileName, const vector<Ticket>& tickets)
     output << FILE_HEADER << '\n';
     for (const Ticket& ticket : tickets)
     {
-        const string text[3] = {ticket.getCustomer().getId(),
+        const string text[3] = {to_string(ticket.getCustomer().getId()),
                                 ticket.getCustomer().getName(),
                                 ticket.getDescription()};
         output << ticket.getNumber() << ' '

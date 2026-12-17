@@ -2,17 +2,17 @@
 
 Customer::Customer()
 {
-    id = "";
+    id = 0;
     name = "";
 }
 
-Customer::Customer(const std::string& customerId, const std::string& customerName)
+Customer::Customer(int customerId, const std::string& customerName)
 {
     id = customerId;
     name = customerName;
 }
 
-const std::string& Customer::getId() const
+int Customer::getId() const
 {
     return id;
 }
