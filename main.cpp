@@ -16,31 +16,6 @@ const int CONSOLE_WIDTH = NUMBER_WIDTH + STATUS_WIDTH + PROBLEM_WIDTH
                         + CUSTOMER_WIDTH + 13;
 const int DETAIL_LABEL_WIDTH = 17;
 
-string repeatChar(char symbol, int count)
-{
-    string result = "";
-    for (int index = 0; index < count; ++index)
-    {
-        result += symbol;
-    }
-    return result;
-}
-
-string trim(const string& text)
-{
-    int first = 0;
-    int last = static_cast<int>(text.size());
-    while (first < last && isspace(static_cast<unsigned char>(text[first])))
-    {
-        ++first;
-    }
-    while (last > first && isspace(static_cast<unsigned char>(text[last - 1])))
-    {
-        --last;
-    }
-    return text.substr(first, last - first);
-}
-
 // Returns false if the input ends before a valid number is entered.
 bool readNumber(const string& prompt, int minimum, int maximum, int& value)
 {
@@ -48,26 +23,27 @@ bool readNumber(const string& prompt, int minimum, int maximum, int& value)
     cout << prompt;
     while (getline(cin, line))
     {
-        const string text = trim(line);
-        bool valid = !text.empty();
+        const int length = static_cast<int>(line.size());
+        int position = 0;
+        int digits = 0;
         int result = 0;
-        for (int index = 0; valid && index < static_cast<int>(text.size()); ++index)
+        while (position < length && isspace(static_cast<unsigned char>(line[position])))
         {
-            if (!isdigit(static_cast<unsigned char>(text[index])))
-            {
-                valid = false;
-            }
-            else
-            {
-                result = result * 10 + (text[index] - '0');
-                if (result > maximum)
-                {
-                    valid = false;
-                }
-            }
+            ++position;
+        }
+        while (position < length && isdigit(static_cast<unsigned char>(line[position]))
+               && result <= maximum)
+        {
+            result = result * 10 + (line[position] - '0');
+            ++digits;
+            ++position;
+        }
+        while (position < length && isspace(static_cast<unsigned char>(line[position])))
+        {
+            ++position;
         }
 
-        if (valid && result >= minimum)
+        if (digits > 0 && position == length && result >= minimum && result <= maximum)
         {
             value = result;
             return true;
@@ -90,21 +66,17 @@ void createTicket(vector<Ticket>& tickets)
     string answers[3];
     for (int index = 0; index < 3; ++index)
     {
-        while (true)
+        while (answers[index].empty())
         {
             cout << prompts[index];
-            string answer;
-            if (!getline(cin, answer))
+            if (!getline(cin, answers[index]))
             {
                 return;
             }
-
-            answers[index] = trim(answer);
-            if (!answers[index].empty())
+            if (answers[index].empty())
             {
-                break;
+                cout << "This field is required.\n";
             }
-            cout << "This field is required.\n";
         }
     }
 
@@ -153,10 +125,14 @@ void viewOrUpdateTicket(vector<Ticket>& tickets)
 
     const Ticket& ticket = tickets[index];
     const string title = "Ticket #" + to_string(ticket.getNumber());
-    const string rule = repeatChar('=', CONSOLE_WIDTH);
+    string rule = "";
+    for (int column = 0; column < CONSOLE_WIDTH; ++column)
+    {
+        rule += '=';
+    }
     cout << '\n' << rule << '\n'
-         << repeatChar(' ', (CONSOLE_WIDTH - static_cast<int>(title.size())) / 2)
-         << title << '\n' << rule << '\n';
+         << setw((CONSOLE_WIDTH + static_cast<int>(title.size())) / 2) << title
+         << '\n' << rule << '\n';
     cout << left
          << "  " << setw(DETAIL_LABEL_WIDTH) << "Status"
          << " : " << STATUS_NAMES[static_cast<int>(ticket.getStatus()) - 1] << '\n'
@@ -192,49 +168,6 @@ void viewOrUpdateTicket(vector<Ticket>& tickets)
     }
 }
 
-void listTickets(const vector<Ticket>& tickets)
-{
-    if (tickets.empty())
-    {
-        cout << "No tickets yet.\n";
-        return;
-    }
-
-    const string rule = "+" + repeatChar('-', NUMBER_WIDTH + 2)
-                      + "+" + repeatChar('-', STATUS_WIDTH + 2)
-                      + "+" + repeatChar('-', PROBLEM_WIDTH + 2)
-                      + "+" + repeatChar('-', CUSTOMER_WIDTH + 2) + "+\n";
-    cout << '\n' << rule << left
-         << "| " << setw(NUMBER_WIDTH) << "Ticket"
-         << " | " << setw(STATUS_WIDTH) << "Status"
-         << " | " << setw(PROBLEM_WIDTH) << "Problem type"
-         << " | " << setw(CUSTOMER_WIDTH) << "Customer" << " |\n" << rule;
-
-    for (const Ticket& ticket : tickets)
-    {
-        string name = ticket.getCustomer().getName();
-        for (int index = 0; index < static_cast<int>(name.size()); ++index)
-        {
-            if (name[index] == '\t')
-            {
-                name[index] = ' ';
-            }
-        }
-        if (static_cast<int>(name.size()) > CUSTOMER_WIDTH)
-        {
-            name = name.substr(0, CUSTOMER_WIDTH - 3) + "...";
-        }
-        const string number = "#" + to_string(ticket.getNumber());
-        const int status = static_cast<int>(ticket.getStatus());
-        const int problem = static_cast<int>(ticket.getProblemType());
-        cout << "| " << setw(NUMBER_WIDTH) << number
-             << " | " << setw(STATUS_WIDTH) << STATUS_NAMES[status - 1]
-             << " | " << setw(PROBLEM_WIDTH) << PROBLEM_NAMES[problem - 1]
-             << " | " << setw(CUSTOMER_WIDTH) << name << " |\n";
-    }
-    cout << rule << right;
-}
-
 int main()
 {
     vector<Ticket> tickets;
@@ -248,38 +181,88 @@ int main()
     }
 
     const string title = "Tech Support Ticket Tracker";
-    const string titleRule = repeatChar('=', CONSOLE_WIDTH);
-    const string menuRule = repeatChar('-', CONSOLE_WIDTH);
+    string titleRule = "";
+    string menuRule = "";
+    for (int column = 0; column < CONSOLE_WIDTH; ++column)
+    {
+        titleRule += '=';
+        menuRule += '-';
+    }
+
+    const int columnWidths[4] = {NUMBER_WIDTH, STATUS_WIDTH, PROBLEM_WIDTH,
+                                 CUSTOMER_WIDTH};
+    string tableRule = "+";
+    for (int column = 0; column < 4; ++column)
+    {
+        for (int dash = 0; dash < columnWidths[column] + 2; ++dash)
+        {
+            tableRule += '-';
+        }
+        tableRule += '+';
+    }
+    tableRule += '\n';
+
     const int menuColumnWidth = CONSOLE_WIDTH / 2;
     cout << '\n' << titleRule << '\n'
-         << repeatChar(' ', (CONSOLE_WIDTH - static_cast<int>(title.size())) / 2)
-         << title << '\n'
-         << titleRule << "\nTickets loaded: " << tickets.size() << '\n';
+         << setw((CONSOLE_WIDTH + static_cast<int>(title.size())) / 2) << title
+         << '\n' << titleRule << "\nTickets loaded: " << tickets.size() << '\n';
 
-    while (cin)
+    int choice = -1;
+    while (choice != 0)
     {
         cout << '\n' << menuRule << '\n' << left
              << setw(menuColumnWidth) << "  1. Create a ticket"
              << "3. View or update a ticket\n"
              << setw(menuColumnWidth) << "  2. List tickets"
              << "0. Exit\n" << right << menuRule << '\n';
-        int choice;
-        if (!readNumber("Choice: ", 0, 3, choice) || choice == 0)
-        {
-            break;
-        }
 
-        switch (choice)
+        if (!readNumber("Choice: ", 0, 3, choice))
         {
-            case 1:
-                createTicket(tickets);
-                break;
-            case 2:
-                listTickets(tickets);
-                break;
-            case 3:
-                viewOrUpdateTicket(tickets);
-                break;
+            choice = 0;
+        }
+        else if (choice == 1)
+        {
+            createTicket(tickets);
+        }
+        else if (choice == 2 && tickets.empty())
+        {
+            cout << "No tickets yet.\n";
+        }
+        else if (choice == 2)
+        {
+            cout << '\n' << tableRule << left
+                 << "| " << setw(NUMBER_WIDTH) << "Ticket"
+                 << " | " << setw(STATUS_WIDTH) << "Status"
+                 << " | " << setw(PROBLEM_WIDTH) << "Problem type"
+                 << " | " << setw(CUSTOMER_WIDTH) << "Customer" << " |\n" << tableRule;
+
+            for (const Ticket& ticket : tickets)
+            {
+                string name = ticket.getCustomer().getName();
+                for (int index = 0; index < static_cast<int>(name.size()); ++index)
+                {
+                    if (name[index] == '\t')
+                    {
+                        name[index] = ' ';
+                    }
+                }
+                if (static_cast<int>(name.size()) > CUSTOMER_WIDTH)
+                {
+                    name = name.substr(0, CUSTOMER_WIDTH - 3) + "...";
+                }
+                const string ticketNumber = "#" + to_string(ticket.getNumber());
+                const int status = static_cast<int>(ticket.getStatus());
+                const int problem = static_cast<int>(ticket.getProblemType());
+                cout << "| " << setw(NUMBER_WIDTH) << ticketNumber
+                     << " | " << setw(STATUS_WIDTH) << STATUS_NAMES[status - 1]
+                     << " | " << setw(PROBLEM_WIDTH) << PROBLEM_NAMES[problem - 1]
+                     << " | " << setw(CUSTOMER_WIDTH) << name << " |\n";
+            }
+            cout << tableRule << right;
+        }
+        else if (choice == 3)
+        {
+            viewOrUpdateTicket(tickets);
         }
     }
 
